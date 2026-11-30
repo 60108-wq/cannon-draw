@@ -145,29 +145,26 @@ const groundY = () => canvas.height * 0.78;
 const ball = {
   x: 0, y: 0, vx: 0, vy: 0,
   radius: 28, targetRadius: 28,
+  targetX: 0, targetY: 0,
   num: null,
-  active: false, landed: false, bounce: 0, growing: false
+  active: false, landed: false, bounce: 0, showcasing: false
 };
 
 let particles = [];
 
 /* ====================== 진짜 대포 그리기 ====================== */
 function drawCannon() {
-  const gx = 95;          // 대포 기준 x
-  const gy = groundY();   // 땅 높이
+  const gx = 95;
+  const gy = groundY();
 
-  // ---- 그림자 ----
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath();
   ctx.ellipse(gx + 30, gy + 12, 95, 18, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // ---- 바퀴 (왼쪽) ----
   drawWheel(gx - 28, gy - 8, 38);
-  // ---- 바퀴 (오른쪽) ----
   drawWheel(gx + 55, gy - 8, 38);
 
-  // ---- 차대 (나무) ----
   const woodGrad = ctx.createLinearGradient(gx - 50, gy - 40, gx + 80, gy - 10);
   woodGrad.addColorStop(0, '#5c3a21');
   woodGrad.addColorStop(0.4, '#8b5a2b');
@@ -199,12 +196,10 @@ function drawCannon() {
     ctx.stroke();
   }
 
-  // ---- 포신 받침 (트러니언) ----
   ctx.fillStyle = '#3a3a3a';
   ctx.fillRect(gx + 8, gy - 62, 14, 28);
   ctx.fillRect(gx + 48, gy - 58, 14, 24);
 
-  // ---- 포신 ----
   ctx.save();
   ctx.translate(gx + 35, gy - 55);
   ctx.rotate(-0.52);
@@ -371,11 +366,13 @@ function drawBall() {
   if (!ball.active) return;
   const r = ball.radius;
 
-  // 그림자
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(ball.x, groundY() + 6, r * 0.95, r * 0.22, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // 착탄 전·직후 지면 그림자 (중앙 확대 중에는 서서히 사라짐)
+  if (!ball.showcasing) {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(ball.x, groundY() + 6, r * 0.95, r * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // 공
   const grad = ctx.createRadialGradient(
@@ -396,7 +393,7 @@ function drawBall() {
   ctx.arc(ball.x - r * 0.3, ball.y - r * 0.32, r * 0.32, 0, Math.PI * 2);
   ctx.fill();
 
-  // 숫자 (공 크기에 비례해서 커짐)
+  // 숫자
   if (ball.num !== null) {
     ctx.fillStyle = '#ffee00';
     ctx.strokeStyle = '#000';
@@ -458,21 +455,35 @@ function loop() {
         ball.vy = 0;
         ball.vx = 0;
         ball.y = groundY() - ball.radius;
-        ball.targetRadius = ball.radius * 2.2; // 착탄 후 2.2배 크기로 확대
-        ball.growing = true;
+
+        // 착탄 후 화면 중앙으로 이동하며 크게 확대
+        ball.targetX = canvas.width * 0.5;
+        ball.targetY = canvas.height * 0.5;
+        ball.targetRadius = Math.min(canvas.width, canvas.height) * 0.22;
+        ball.showcasing = true;
       }
     }
   }
 
-  // 착탄 후 부드럽게 확대
-  if (ball.active && ball.landed && ball.growing) {
-    ball.radius += (ball.targetRadius - ball.radius) * 0.16;
-    ball.y = groundY() - ball.radius; // 커질 때 땅에 파묻히지 않게 중심 올림
+  // 착탄 후 중앙 이동 및 확대
+  if (ball.active && ball.landed && ball.showcasing) {
+    ball.targetX = canvas.width * 0.5;
+    ball.targetY = canvas.height * 0.5;
+    ball.targetRadius = Math.min(canvas.width, canvas.height) * 0.22;
 
-    if (Math.abs(ball.targetRadius - ball.radius) < 0.35) {
+    ball.x += (ball.targetX - ball.x) * 0.12;
+    ball.y += (ball.targetY - ball.y) * 0.12;
+    ball.radius += (ball.targetRadius - ball.radius) * 0.12;
+
+    if (
+      Math.abs(ball.targetX - ball.x) < 1 &&
+      Math.abs(ball.targetY - ball.y) < 1 &&
+      Math.abs(ball.targetRadius - ball.radius) < 0.5
+    ) {
+      ball.x = ball.targetX;
+      ball.y = ball.targetY;
       ball.radius = ball.targetRadius;
-      ball.y = groundY() - ball.radius;
-      ball.growing = false;
+      ball.showcasing = false;
       isFlying = false;
       document.getElementById('btnLaunch').disabled = false;
     }
@@ -510,11 +521,13 @@ function launch() {
   ball.vy = -13.5 - Math.random() * 2.5;
   ball.radius = startRadius;
   ball.targetRadius = startRadius;
+  ball.targetX = muzzleX;
+  ball.targetY = muzzleY;
   ball.num = num;
   ball.active = true;
   ball.landed = false;
   ball.bounce = 0;
-  ball.growing = false;
+  ball.showcasing = false;
 
   spawnMuzzleFlash(muzzleX + 15, muzzleY);
   shake = 14;
