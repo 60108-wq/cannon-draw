@@ -58,7 +58,7 @@
     padding: 12px 48px;
     border-radius: 50px;
     box-shadow: 0 5px 0 #880000;
-    transition: all 0.1s;
+    transition: all 0.08s;
   }
   .btn-launch:active {
     transform: translateY(4px);
@@ -125,8 +125,8 @@ myModal.show();
 let seqArray = [];
 let isOverlapped = false;
 let cnt = 0;
-let isFlying = false;
 let shake = 0;
+let isLoopRunning = false;
 
 const field = document.getElementById('field');
 const canvas = document.getElementById('myCanvas');
@@ -139,7 +139,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-const gravity = 0.42;
+const gravity = 0.55;
 const groundY = () => canvas.height * 0.78;
 
 const ball = {
@@ -307,27 +307,27 @@ function roundRect(ctx, x, y, w, h, r) {
 
 /* ====================== 파티클 ====================== */
 function spawnMuzzleFlash(x, y) {
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 24; i++) {
     particles.push({
       x, y,
-      vx: Math.random() * 14 + 5,
+      vx: Math.random() * 15 + 6,
       vy: (Math.random() - 0.55) * 11,
-      life: 25 + Math.random() * 25,
-      maxLife: 50,
+      life: 20 + Math.random() * 15,
+      maxLife: 35,
       size: 3 + Math.random() * 6,
       color: `hsl(${25 + Math.random() * 25}, 100%, ${55 + Math.random() * 25}%)`,
       type: 'spark'
     });
   }
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 14; i++) {
     particles.push({
       x: x + Math.random() * 15,
       y: y + (Math.random() - 0.5) * 25,
       vx: Math.random() * 4 + 1.5,
       vy: (Math.random() - 0.7) * 5,
-      life: 45 + Math.random() * 40,
-      maxLife: 85,
-      size: 14 + Math.random() * 22,
+      life: 30 + Math.random() * 25,
+      maxLife: 55,
+      size: 14 + Math.random() * 20,
       color: `rgba(160,160,160,${0.35 + Math.random() * 0.3})`,
       type: 'smoke'
     });
@@ -366,7 +366,6 @@ function drawBall() {
   if (!ball.active) return;
   const r = ball.radius;
 
-  // 착탄 전·직후 지면 그림자 (중앙 확대 중에는 서서히 사라짐)
   if (!ball.showcasing) {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
@@ -374,7 +373,6 @@ function drawBall() {
     ctx.fill();
   }
 
-  // 공
   const grad = ctx.createRadialGradient(
     ball.x - r * 0.35, ball.y - r * 0.35, r * 0.1,
     ball.x, ball.y, r
@@ -387,13 +385,11 @@ function drawBall() {
   ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // 하이라이트
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.beginPath();
   ctx.arc(ball.x - r * 0.3, ball.y - r * 0.32, r * 0.32, 0, Math.PI * 2);
   ctx.fill();
 
-  // 숫자
   if (ball.num !== null) {
     ctx.fillStyle = '#ffee00';
     ctx.strokeStyle = '#000';
@@ -414,13 +410,12 @@ function loop() {
   ctx.save();
   if (shake > 0) {
     ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    shake *= 0.88;
+    shake *= 0.82;
     if (shake < 0.4) shake = 0;
   }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // 간단한 구름
   ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.beginPath();
   ctx.ellipse(canvas.width * 0.72, canvas.height * 0.15, 90, 28, 0, 0, Math.PI * 2);
@@ -428,7 +423,6 @@ function loop() {
   ctx.ellipse(canvas.width * 0.25, canvas.height * 0.11, 70, 24, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 땅 경계
   ctx.strokeStyle = '#2d5016';
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -447,16 +441,15 @@ function loop() {
 
     if (ball.y + ball.radius >= groundY()) {
       ball.y = groundY() - ball.radius;
-      ball.vy *= -0.42;
-      ball.vx *= 0.72;
+      ball.vy *= -0.35;
+      ball.vx *= 0.65;
       ball.bounce++;
-      if (Math.abs(ball.vy) < 2.2 || ball.bounce > 3) {
+      if (Math.abs(ball.vy) < 3.0 || ball.bounce > 1) {
         ball.landed = true;
         ball.vy = 0;
         ball.vx = 0;
         ball.y = groundY() - ball.radius;
 
-        // 착탄 후 화면 중앙으로 이동하며 크게 확대
         ball.targetX = canvas.width * 0.5;
         ball.targetY = canvas.height * 0.5;
         ball.targetRadius = Math.min(canvas.width, canvas.height) * 0.22;
@@ -465,27 +458,24 @@ function loop() {
     }
   }
 
-  // 착탄 후 중앙 이동 및 확대
   if (ball.active && ball.landed && ball.showcasing) {
     ball.targetX = canvas.width * 0.5;
     ball.targetY = canvas.height * 0.5;
     ball.targetRadius = Math.min(canvas.width, canvas.height) * 0.22;
 
-    ball.x += (ball.targetX - ball.x) * 0.12;
-    ball.y += (ball.targetY - ball.y) * 0.12;
-    ball.radius += (ball.targetRadius - ball.radius) * 0.12;
+    ball.x += (ball.targetX - ball.x) * 0.32;
+    ball.y += (ball.targetY - ball.y) * 0.32;
+    ball.radius += (ball.targetRadius - ball.radius) * 0.32;
 
     if (
-      Math.abs(ball.targetX - ball.x) < 1 &&
-      Math.abs(ball.targetY - ball.y) < 1 &&
-      Math.abs(ball.targetRadius - ball.radius) < 0.5
+      Math.abs(ball.targetX - ball.x) < 1.5 &&
+      Math.abs(ball.targetY - ball.y) < 1.5 &&
+      Math.abs(ball.targetRadius - ball.radius) < 0.8
     ) {
       ball.x = ball.targetX;
       ball.y = ball.targetY;
       ball.radius = ball.targetRadius;
       ball.showcasing = false;
-      isFlying = false;
-      document.getElementById('btnLaunch').disabled = false;
     }
   }
 
@@ -495,8 +485,6 @@ function loop() {
 
 /* ====================== 발사 ====================== */
 function launch() {
-  if (isFlying) return;
-
   let num;
   if (isOverlapped) {
     num = seqArray[Math.floor(Math.random() * seqArray.length)];
@@ -517,8 +505,8 @@ function launch() {
 
   ball.x = muzzleX;
   ball.y = muzzleY;
-  ball.vx = 12.5 + Math.random() * 2.5;
-  ball.vy = -13.5 - Math.random() * 2.5;
+  ball.vx = 16.5 + Math.random() * 2.5;
+  ball.vy = -15.5 - Math.random() * 2.0;
   ball.radius = startRadius;
   ball.targetRadius = startRadius;
   ball.targetX = muzzleX;
@@ -530,8 +518,7 @@ function launch() {
   ball.showcasing = false;
 
   spawnMuzzleFlash(muzzleX + 15, muzzleY);
-  shake = 14;
-  isFlying = true;
+  shake = 10;
 
   const log = document.getElementById('log');
   log.innerHTML += `
@@ -542,7 +529,9 @@ function launch() {
   log.scrollTop = log.scrollHeight;
 
   cnt++;
-  document.getElementById('btnLaunch').disabled = true;
+  if (!isOverlapped && cnt >= seqArray.length) {
+    document.getElementById('btnLaunch').disabled = true;
+  }
 }
 
 function start() {
@@ -577,7 +566,10 @@ function start() {
   document.getElementById('btnLaunch').disabled = false;
   document.getElementById('log').innerHTML = '';
   resize();
-  loop();
+  if (!isLoopRunning) {
+    isLoopRunning = true;
+    loop();
+  }
 }
 
 function reload() {
